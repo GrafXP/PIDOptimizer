@@ -1,0 +1,150 @@
+{
+ "generated": "2026-08-13T22:01:47",
+ "orangeboxVersion": "0.5.0",
+ "sessions": {
+  "btfl_001__s1": {
+   "fieldCount": 47,
+   "logCount": 3,
+   "logIndex": 1,
+   "source": "btfl_001.bbl",
+   "sourceSha256": "7e6257fba81cbc4df8f9fe1bbcafecd56b3f8ba0ceb64f220b35322aed9d9dc7",
+   "totalFrames": 6557,
+   "truncated": false
+  },
+  "btfl_001__s2": {
+   "fieldCount": 47,
+   "logCount": 3,
+   "logIndex": 2,
+   "source": "btfl_001.bbl",
+   "sourceSha256": "7e6257fba81cbc4df8f9fe1bbcafecd56b3f8ba0ceb64f220b35322aed9d9dc7",
+   "totalFrames": 16369,
+   "truncated": false
+  },
+  "btfl_001__s3": {
+   "fieldCount": 47,
+   "logCount": 3,
+   "logIndex": 3,
+   "source": "btfl_001.bbl",
+   "sourceSha256": "7e6257fba81cbc4df8f9fe1bbcafecd56b3f8ba0ceb64f220b35322aed9d9dc7",
+   "totalFrames": 9716,
+   "truncated": false
+  },
+  "btfl_002__s1": {
+   "fieldCount": 47,
+   "logCount": 2,
+   "logIndex": 1,
+   "source": "btfl_002.bbl",
+   "sourceSha256": "6f9010943030fb0eca367b9e9e9d78598e80af5a115e733b575cb255b8ff6409",
+   "totalFrames": 14849,
+   "truncated": false
+  },
+  "btfl_002__s2": {
+   "fieldCount": 47,
+   "logCount": 2,
+   "logIndex": 2,
+   "source": "btfl_002.bbl",
+   "sourceSha256": "6f9010943030fb0eca367b9e9e9d78598e80af5a115e733b575cb255b8ff6409",
+   "totalFrames": 17605,
+   "truncated": false
+  },
+  "btfl_003__s1": {
+   "fieldCount": 47,
+   "logCount": 2,
+   "logIndex": 1,
+   "source": "btfl_003.bbl",
+   "sourceSha256": "773b67be09506c65983555ebd9c53dab9bedadbed36bf84b82667e262a4aef0f",
+   "totalFrames": 26968,
+   "truncated": false
+  },
+  "btfl_003__s2": {
+   "fieldCount": 47,
+   "logCount": 2,
+   "logIndex": 2,
+   "source": "btfl_003.bbl",
+   "sourceSha256": "773b67be09506c65983555ebd9c53dab9bedadbed36bf84b82667e262a4aef0f",
+   "totalFrames": 7969,
+   "truncated": false
+  },
+  "btfl_004__s1": {
+   "fieldCount": 47,
+   "logCount": 1,
+   "logIndex": 1,
+   "source": "btfl_004.bbl",
+   "sourceSha256": "47f74c6e3c3da522709547b94ca8a8fccb17eb18ceaaece6e052116e36d9bf1a",
+   "totalFrames": 152416,
+   "truncated": true
+  },
+  "btfl_all__s1": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 1,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 6557,
+   "truncated": false
+  },
+  "btfl_all__s2": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 2,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 16369,
+   "truncated": false
+  },
+  "btfl_all__s3": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 3,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 9716,
+   "truncated": false
+  },
+  "btfl_all__s4": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 4,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 14849,
+   "truncated": false
+  },
+  "btfl_all__s5": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 5,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 17605,
+   "truncated": false
+  },
+  "btfl_all__s6": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 6,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 26968,
+   "truncated": false
+  },
+  "btfl_all__s7": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 7,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 7969,
+   "truncated": false
+  },
+  "btfl_all__s8": {
+   "fieldCount": 47,
+   "logCount": 8,
+   "logIndex": 8,
+   "source": "btfl_all.bbl",
+   "sourceSha256": "c0c873a1cf57978e42bdc998e0f4a5d98225fbee216879000f0e893cd5162609",
+   "totalFrames": 152416,
+   "truncated": true
+  }
+ }
+}

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Package">
+    <PackageId>BetaflightBlackbox</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>PIDOptimizer contributors</Authors>
+    <Description>
+      Decoder for Betaflight / Cleanflight / INAV blackbox flight logs (.bbl, .bfl, .txt).
+      Reads multi-session files, recovers cleanly from truncated recordings, and returns
+      flight data as columns ready for analysis and plotting. A C# port of orangebox.
+    </Description>
+    <PackageTags>betaflight;cleanflight;inav;blackbox;fpv;drone;quadcopter;flight-log;telemetry</PackageTags>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/mpletscher/PIDOptimizer</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/mpletscher/PIDOptimizer</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\NOTICE" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BetaflightBlackbox.Tests" />
+  </ItemGroup>
+
+</Project>

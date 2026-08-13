@@ -1,0 +1,47 @@
+BetaflightBlackbox / PIDOptimizer
+Copyright (C) 2026 PIDOptimizer contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE for the full text.
+
+
+ATTRIBUTION
+-----------
+
+The BetaflightBlackbox decoder is a C# port of orangebox, a Cleanflight/
+Betaflight blackbox log parser written in Python:
+
+    orangebox — https://github.com/atomgomba/orangebox
+    Copyright (C) 2019-2024 Károly Kiripolszky
+    Licensed under the GNU General Public License v3 or later
+
+The frame loop, field encodings (signed/unsigned variable-byte, NEG_14BIT,
+TAG8_8SVB, TAG2_3S32, TAG8_4S16) and field predictors are ported from that
+implementation. Because this is a derivative work, it carries the same GPLv3
+licence. Thanks to Károly Kiripolszky for the original.
+
+Differences from upstream orangebox:
+
+  * Logs that end mid-frame are recovered rather than raising an exception.
+    Truncated recordings are common — a flight controller that loses power
+    on landing leaves a partial frame behind — and every frame before the cut
+    is still valid flight data.
+  * Values are returned as columns for direct use in analysis and plotting.
+  * Encoding 10 (TAG2_3SVARIABLE) and TAG8_4S16 version 1 raise a descriptive
+    exception instead of silently returning placeholder values. Both are
+    unimplemented upstream and neither appears in Betaflight 4.x logs.
+
+Decoded output is verified against orangebox frame-by-frame and field-by-field;
+see tools/oracle/ and tests/BetaflightBlackbox.Tests/.
+
+
+BLACKBOX FORMAT
+---------------
+
+The blackbox log format originates with Betaflight and its predecessors:
+
+    Betaflight — https://github.com/betaflight/betaflight
+    blackbox-tools — https://github.com/betaflight/blackbox-tools
+    Blackbox flight data recorder, originally by Nicholas Sherlock

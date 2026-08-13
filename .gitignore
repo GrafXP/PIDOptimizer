@@ -1,0 +1,32 @@
+## .NET build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+*.user
+*.suo
+.vs/
+
+## Python (oracle harness)
+.venv/
+__pycache__/
+*.pyc
+
+## Oracle fixtures
+# The sample tier is committed so `dotnet test` always runs a real comparison against the
+# reference implementation. The exhaustive tier is ~24 MB and is regenerated on demand with
+# tools/oracle/regen.ps1, so it stays out of the repository.
+tests/BetaflightBlackbox.Tests/fixtures/full/
+
+## NuGet
+*.nupkg
+*.snupkg
+packages/
+
+## IDE / OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store

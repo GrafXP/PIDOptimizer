@@ -1,0 +1,13 @@
+{
+ "source": "btfl_001.bbl",
+ "sourceSha256": "7e6257fba81cbc4df8f9fe1bbcafecd56b3f8ba0ceb64f220b35322aed9d9dc7",
+ "logIndex": 3,
+ "logCount": 3,
+ "totalFrames": 9716,
+ "dumpedFrames": 4057,
+ "fieldCount": 47,
+ "truncated": false,
+ "error": null,
+ "missingSentinel": -9223372036854775808,
+ "orangeboxVersion": "0.5.0"
+}

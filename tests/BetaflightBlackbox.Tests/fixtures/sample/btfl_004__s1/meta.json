@@ -1,0 +1,13 @@
+{
+ "source": "btfl_004.bbl",
+ "sourceSha256": "47f74c6e3c3da522709547b94ca8a8fccb17eb18ceaaece6e052116e36d9bf1a",
+ "logIndex": 1,
+ "logCount": 1,
+ "totalFrames": 152416,
+ "dumpedFrames": 5470,
+ "fieldCount": 47,
+ "truncated": true,
+ "error": "TypeError: unsupported operand type(s) for &: 'NoneType' and 'int'",
+ "missingSentinel": -9223372036854775808,
+ "orangeboxVersion": "0.5.0"
+}

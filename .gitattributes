@@ -1,0 +1,28 @@
+# Normalise line endings in the repository; check out native on each platform.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.slnx    text
+*.xaml    text
+*.md      text
+*.py      text
+*.json    text
+*.gitattributes text
+*.gitignore     text
+
+# PowerShell is happiest with CRLF on Windows.
+*.ps1 text eol=crlf
+
+# Binary. Never touch these -- the oracle fixtures and sample logs are compared
+# byte-for-byte, so any line-ending translation would corrupt them.
+*.bbl        binary
+*.bfl        binary
+*.gz         binary
+*.png        binary
+*.nupkg      binary
+*.snupkg     binary
+
+# Keep large test assets out of language statistics and diffs.
+TestData/**                                 linguist-vendored
+tests/BetaflightBlackbox.Tests/fixtures/**  linguist-generated

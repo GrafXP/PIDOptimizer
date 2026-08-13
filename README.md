@@ -5,15 +5,60 @@ actually did, and — in a later phase — recommends PID and filter changes.
 
 Two parts:
 
-| | |
-|---|---|
+| Project | Purpose |
+| --- | --- |
 | **[`BetaflightBlackbox`](src/BetaflightBlackbox/)** | A standalone .NET blackbox log decoder, publishable as a NuGet package. |
-| **`PIDOptimizer.App`** | A WPF viewer for reading logs. |
+| **`PIDOptimizer.Analysis`** | Step-response, noise and motor analysis, and the tuning recommendations built on it. |
+| **`PIDOptimizer.App`** | A WPF application for reading logs, analysing them, and running the tuning loop. |
 
 ## Status
 
-Phase 1 is complete: log loading, decoding, and an analysis viewer. Step-response analysis,
-noise spectra and PID recommendation are the next phase. See [docs/PLAN.md](docs/PLAN.md).
+**Phase 1 — complete.** Log loading, bit-exact decoding, and an analysis viewer.
+See [docs/phase1-decoder-and-viewer.md](docs/phase1-decoder-and-viewer.md).
+
+**Phase 2 — complete.** Step-response and noise analysis, PID recommendation, and the
+fly-and-compare tuning loop.
+See [docs/phase2-analysis-and-tuning-loop.md](docs/phase2-analysis-and-tuning-loop.md).
+
+### The tuning loop
+
+Betaflight cannot switch PID *profiles* from a transmitter switch — there is no adjustment
+function or mode for it, and the feature request was closed as not planned. So the loop runs
+one candidate per arm:
+
+1. The tool analyses a log and proposes three profiles: your current tune as a control, plus a
+   softer and a harder bracket around it.
+2. You paste the generated CLI into Betaflight.
+3. You fly each profile on its own arm, switching by stick command while disarmed. No scripted
+   routine — normal flying with a few deliberate maneuvers is enough.
+4. Each arm writes its own blackbox session recording the PID values that were active, so the
+   tool matches sessions back to candidates automatically and ranks them.
+
+## What it measures
+
+- **Step response**, recovered by Wiener deconvolution of the gyro against the setpoint that
+  produced it. This is what makes "just fly normally" work: it aggregates every stick movement
+  in the log rather than needing you to fly a scripted routine. Yields delay, rise time,
+  overshoot, settling time and how much of the commanded rate the craft actually delivers.
+- **Noise**, as a spectrum of the gyro before and after Betaflight's filters, plus the D term.
+  Noise is what caps usable D gain, so it decides whether a tune can be sharpened at all.
+- **Motors** — saturation, workload and per-motor balance. A craft at its motor limit cannot be
+  fixed by tuning, and one motor working much harder than the rest is a mechanical fault.
+- **Tracking**, overall and specifically during throttle chops, which separates prop wash from
+  general tracking error.
+
+Measurements that could not be made are reported as missing rather than as zero, and a
+confidence level says how far the numbers should be trusted.
+
+## Tuning advice
+
+Recommendations are expressed as Betaflight **simplified-tuning slider** changes, not raw PID
+numbers: slider changes stay balanced across axes, are bounded by the firmware's own limits,
+and are what actually drives the PIDs when simplified tuning is active. The generated CLI ends
+with `simplified_tuning apply`, without which the sliders would be stored but the PID values
+never recalculated.
+
+The tool never writes to the flight controller. It emits text for you to review and paste.
 
 ## Getting started
 
@@ -73,8 +118,11 @@ demand by `tools/oracle/regen.ps1`, which sets up a Python virtualenv with orang
 during development:
 
 ```shell
-dotnet run --project tools/BlackboxDiff -- info  TestData/btfl_004.bbl
-dotnet run --project tools/BlackboxDiff -- bench TestData/btfl_all.bbl
+dotnet run --project tools/BlackboxDiff -- info      TestData/btfl_004.bbl
+dotnet run --project tools/BlackboxDiff -- bench     TestData/btfl_all.bbl
+dotnet run --project tools/BlackboxDiff -- analyze   TestData/btfl_004.bbl
+dotnet run --project tools/BlackboxDiff -- recommend TestData/btfl_004.bbl
+dotnet run --project tools/BlackboxDiff -- sessions  TestData/btfl_all.bbl
 ```
 
 ## Test data

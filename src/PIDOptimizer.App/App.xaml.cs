@@ -16,6 +16,12 @@ public partial class App : Application
     /// <summary>View to select at startup, from <c>--view &lt;name&gt;</c>.</summary>
     public static string? StartupView { get; private set; }
 
+    /// <summary>Tab to open at startup, from <c>--tab &lt;name&gt;</c>.</summary>
+    public static string? StartupTab { get; private set; }
+
+    /// <summary>Run the session comparison immediately, from <c>--compare</c>.</summary>
+    public static bool CompareOnStartup { get; private set; }
+
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -24,6 +30,14 @@ public partial class App : Application
             if (e.Args[i].Equals("--view", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
             {
                 StartupView = e.Args[++i];
+            }
+            else if (e.Args[i].Equals("--tab", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
+            {
+                StartupTab = e.Args[++i];
+            }
+            else if (e.Args[i].Equals("--compare", StringComparison.OrdinalIgnoreCase))
+            {
+                CompareOnStartup = true;
             }
             else if (!e.Args[i].StartsWith('-'))
             {

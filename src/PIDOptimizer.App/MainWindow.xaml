@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:PIDOptimizer.App.ViewModels"
         Title="{Binding Title}"
-        Height="900" Width="1500"
-        MinHeight="500" MinWidth="900"
+        Height="960" Width="1600"
+        MinHeight="560" MinWidth="1000"
         AllowDrop="True"
         Background="{StaticResource Surface}"
         WindowStartupLocation="CenterScreen">
@@ -129,10 +129,9 @@
             </ScrollViewer>
         </Border>
 
-        <!-- Plot area -->
+        <!-- Main area -->
         <DockPanel>
 
-            <!-- Docked rather than overlaid, so it never covers the first plot's title. -->
             <Border DockPanel.Dock="Top"
                     Margin="10,10,10,0"
                     Padding="12,8"
@@ -150,17 +149,262 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <TextBlock Text="{Binding Warning}"
-                           TextWrapping="Wrap"
-                           FontSize="12"
+                <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" FontSize="12"
                            Foreground="{StaticResource WarningText}" />
             </Border>
 
             <Grid>
-                <Grid x:Name="PlotContainer" Background="{StaticResource Surface}" />
+                <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0">
+
+                    <!-- Log -->
+                    <TabItem Header="Log">
+                        <Grid x:Name="PlotContainer" Background="{StaticResource Surface}" />
+                    </TabItem>
+
+                    <!-- Analysis -->
+                    <TabItem Header="Analysis">
+                        <DockPanel Background="{StaticResource Surface}">
+                            <Border DockPanel.Dock="Top" Padding="14,10"
+                                    Background="{StaticResource SurfaceSunken}"
+                                    BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Analysis.Confidence.Level,
+                                                      StringFormat='Confidence: {0}'}"
+                                               FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{StaticResource Accent}" />
+                                    <ItemsControl ItemsSource="{Binding Analysis.Confidence.Reasons}"
+                                                  Margin="0,4,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                                           FontSize="12" Margin="0,1"
+                                                           Foreground="{StaticResource TextMuted}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <Grid x:Name="AnalysisContainer" />
+                        </DockPanel>
+                    </TabItem>
+
+                    <!-- Tune -->
+                    <TabItem Header="Tune">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      Background="{StaticResource Surface}">
+                            <StackPanel Margin="18">
+
+                                <TextBlock Text="Diagnosis" Style="{StaticResource SectionHeading}" />
+                                <TextBlock Text="{Binding Recommendation.Diagnosis.Summary}"
+                                           TextWrapping="Wrap" FontSize="14" Margin="0,0,0,8" />
+                                <ItemsControl ItemsSource="{Binding Recommendation.Diagnosis.Evidence}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                                       FontSize="12" Margin="0,2"
+                                                       Foreground="{StaticResource TextMuted}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <ItemsControl ItemsSource="{Binding Recommendation.Warnings}" Margin="0,10,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource WarningBackground}"
+                                                    BorderBrush="{StaticResource WarningBorder}"
+                                                    BorderThickness="1" CornerRadius="3"
+                                                    Padding="10,6" Margin="0,3">
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12"
+                                                           Foreground="{StaticResource WarningText}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="Profiles to fly" Style="{StaticResource SectionHeading}" />
+                                <ItemsControl ItemsSource="{Binding Candidates}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource SurfaceRaised}"
+                                                    BorderBrush="{StaticResource Border}"
+                                                    BorderThickness="1" CornerRadius="4"
+                                                    Padding="14,10" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Heading}"
+                                                               FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="{Binding Changes}" FontSize="12"
+                                                               Margin="0,4,0,0"
+                                                               Foreground="{StaticResource Accent}" />
+                                                    <TextBlock Text="{Binding Rationale}" TextWrapping="Wrap"
+                                                               FontSize="12" Margin="0,6,0,0"
+                                                               Foreground="{StaticResource TextMuted}" />
+                                                    <TextBlock Text="{Binding StickCommand,
+                                                                      StringFormat='Select while disarmed: {0}'}"
+                                                               FontSize="11" Margin="0,6,0,0"
+                                                               FontFamily="Consolas"
+                                                               Foreground="{StaticResource TextMuted}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="Betaflight CLI" Style="{StaticResource SectionHeading}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
+                                           Foreground="{StaticResource TextMuted}"
+                                           Text="Paste this into the CLI tab of the Betaflight configurator. Nothing is written to your flight controller by this application." />
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button Content="Copy CLI" Command="{Binding CopyCliCommand}" />
+                                    <Button Content="Save proposal" Command="{Binding SaveProposalCommand}"
+                                            Margin="10,0,0,0"
+                                            ToolTip="Remember these candidates so the next log can be matched to them automatically." />
+                                    <TextBlock Text="{Binding ProposalSavedMessage}" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" Margin="14,0,0,0"
+                                               FontSize="12" MaxWidth="620"
+                                               Foreground="{StaticResource Accent}" />
+                                </StackPanel>
+
+                                <Border Background="{StaticResource SurfaceSunken}"
+                                        BorderBrush="{StaticResource Border}" BorderThickness="1"
+                                        CornerRadius="3">
+                                    <TextBox Text="{Binding CliText, Mode=OneWay}"
+                                             IsReadOnly="True"
+                                             FontFamily="Consolas" FontSize="12"
+                                             Background="Transparent" BorderThickness="0"
+                                             Foreground="{StaticResource Text}"
+                                             VerticalScrollBarVisibility="Auto"
+                                             HorizontalScrollBarVisibility="Auto"
+                                             Height="360" Padding="10" />
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- Compare -->
+                    <TabItem Header="Compare">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      Background="{StaticResource Surface}">
+                            <StackPanel Margin="18">
+
+                                <TextBlock TextWrapping="Wrap" FontSize="12" MaxWidth="820"
+                                           HorizontalAlignment="Left"
+                                           Foreground="{StaticResource TextMuted}"
+                                           Text="After flying the candidate profiles — one per arm — open that log here and compare every session. Sessions are matched back to the candidates they were flying by the tuning values recorded in each one, so nothing needs labelling." />
+
+                                <Button Content="Compare all sessions"
+                                        Command="{Binding CompareAllSessionsCommand}"
+                                        HorizontalAlignment="Left" Margin="0,12,0,0" />
+
+                                <TextBlock Text="{Binding Comparison.Verdict}" TextWrapping="Wrap"
+                                           FontSize="14" Margin="0,18,0,0" MaxWidth="820"
+                                           HorizontalAlignment="Left" />
+
+                                <ItemsControl ItemsSource="{Binding Comparison.Caveats}" Margin="0,10,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12"
+                                                       Margin="0,2" MaxWidth="820"
+                                                       HorizontalAlignment="Left"
+                                                       Foreground="{StaticResource WarningText}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Header and rows share one scroller so the columns stay aligned
+                                     and a wide comparison stays reachable. -->
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                              VerticalScrollBarVisibility="Disabled"
+                                              Margin="0,18,0,0"
+                                              HorizontalAlignment="Left">
+                                  <StackPanel>
+                                    <ItemsControl x:Name="ComparisonHeader"
+                                                  ItemsSource="{Binding Comparison.Sessions}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <!-- The leading inset matches the metric-label column
+                                                 so each heading sits over its own values. -->
+                                            <StackPanel Orientation="Horizontal" Margin="150,0,0,0" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="150" Margin="0,0,6,0" Padding="8,6"
+                                                    Background="{StaticResource SurfaceRaised}"
+                                                    BorderBrush="{StaticResource Border}"
+                                                    BorderThickness="1" CornerRadius="3">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Label}" FontSize="12"
+                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Analysis.DurationSeconds,
+                                                                      StringFormat='{}{0:F0} s'}"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource TextMuted}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <ItemsControl ItemsSource="{Binding ComparisonRows}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,3"
+                                                        ToolTip="{Binding Explanation}">
+                                                <TextBlock Text="{Binding Metric}" Width="150"
+                                                           FontSize="12" VerticalAlignment="Center"
+                                                           Foreground="{StaticResource TextMuted}" />
+                                                <ItemsControl ItemsSource="{Binding Cells}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Width="150" Margin="0,0,6,0" Padding="8,5"
+                                                                    CornerRadius="3">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="{StaticResource SurfaceSunken}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsBest}" Value="True">
+                                                                                <Setter Property="Background" Value="#1E3A3D" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <TextBlock Text="{Binding Text}" FontSize="12"
+                                                                           FontFamily="Consolas">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsBest}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                  </StackPanel>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
 
                 <!-- Empty state -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -171,14 +415,10 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <TextBlock Text="No log loaded"
-                               FontSize="17"
-                               HorizontalAlignment="Center"
+                    <TextBlock Text="No log loaded" FontSize="17" HorizontalAlignment="Center"
                                Foreground="{StaticResource TextMuted}" />
                     <TextBlock Text="Open a .bbl file, or drop one onto this window."
-                               FontSize="12"
-                               Margin="0,8,0,0"
-                               HorizontalAlignment="Center"
+                               FontSize="12" Margin="0,8,0,0" HorizontalAlignment="Center"
                                Foreground="{StaticResource TextMuted}" />
                 </StackPanel>
 
@@ -197,8 +437,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Status}" HorizontalAlignment="Center" FontSize="13" />
                         <ProgressBar Width="240" Height="4" Margin="0,12,0,0"
-                                     Minimum="0" Maximum="1"
-                                     Value="{Binding Progress}"
+                                     Minimum="0" Maximum="1" Value="{Binding Progress}"
                                      Background="{StaticResource Border}"
                                      Foreground="{StaticResource Accent}"
                                      BorderThickness="0" />

@@ -13,12 +13,18 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using BetaflightBlackbox;
+using PIDOptimizer.Analysis.Comparison;
+using PIDOptimizer.Analysis.Metrics;
+using PIDOptimizer.Analysis.Tuning;
 
 return args.Length == 0 ? Usage() : args[0].ToLowerInvariant() switch
 {
     "info" when args.Length >= 2 => Info(args[1], args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 0),
     "compare" when args.Length >= 3 => Compare(args[1], args[2], ReadMax(args)),
     "bench" when args.Length >= 2 => Bench(args[1]),
+    "analyze" when args.Length >= 2 => Analyze(args[1], args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 0),
+    "recommend" when args.Length >= 2 => Recommend(args[1], args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 0),
+    "sessions" when args.Length >= 2 => CompareSessions(args[1]),
     _ => Usage(),
 };
 
@@ -30,6 +36,9 @@ static int Usage()
           info    <log.bbl> [session]        summarise sessions, headers and field layout
           compare <log.bbl> <fixture-dir>    diff a decode against an orangebox dump
           bench   <log.bbl>                  decode every session and report throughput
+          analyze   <log.bbl> [session]      step response, noise and motor metrics
+          recommend <log.bbl> [session]      diagnose the tune and emit candidate CLI
+          sessions  <log.bbl>                analyse every session and rank them
 
         Fixture directories are produced by tools/oracle/dump_oracle.py, e.g.
           tests/BetaflightBlackbox.Tests/fixtures/full/btfl_004__s1
@@ -77,6 +86,193 @@ static int Info(string path, int sessionIndex)
         {
             Console.WriteLine($"    fields   : {string.Join(", ", log.FieldNames)}");
         }
+    }
+
+    return 0;
+}
+
+static int Analyze(string path, int sessionIndex)
+{
+    BlackboxFile file = BlackboxFile.Open(path);
+
+    foreach (BlackboxSession session in file.Sessions)
+    {
+        if (sessionIndex > 0 && session.Index != sessionIndex)
+        {
+            continue;
+        }
+
+        FlightLog log = session.Decode();
+        AnalysisResult result = FlightAnalyzer.Analyze(log, Path.GetFileName(path), session.Index);
+
+        Console.WriteLine();
+        Console.WriteLine($"=== {result.Label}  ({result.DurationSeconds:F0} s, {log.FrameCount:N0} frames) ===");
+        Console.WriteLine($"  confidence: {result.Confidence.Level}");
+        foreach (string reason in result.Confidence.Reasons)
+        {
+            Console.WriteLine($"    - {reason}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("  step response          delay   rise   overshoot  peak   settle   gain ripple    n");
+        foreach (AxisStepResponse axis in result.StepResponses)
+        {
+            if (axis.Combined is not { } c)
+            {
+                Console.WriteLine($"    {axis.AxisName,-18} (no usable stick movement)");
+                continue;
+            }
+
+            StepResponseMetrics m = c.Metrics;
+            string settle = m.SettlingTimeSeconds is { } s ? $"{s * 1000,5:F0}ms" : "  n/a ";
+            Console.WriteLine($"    {axis.AxisName,-18} {m.DelaySeconds * 1000,5:F0}ms {m.RiseTimeSeconds * 1000,5:F0}ms "
+                              + $"{m.OvershootPercent,8:F1}% {m.PeakTimeSeconds * 1000,5:F0}ms "
+                              + $"{settle} {m.SteadyStateGain,6:F2} {m.ResidualRipple * 100,5:F1}% {m.SampleCount,4}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("  noise (rms deg/s)      control  frame   motor    high    D-rms   atten");
+        foreach (AxisNoise axis in result.Noise)
+        {
+            string band(string n) => (axis.Bands.FirstOrDefault(b => b.Name == n)?.Rms ?? 0).ToString("F2", CultureInfo.CurrentCulture);
+            string atten = axis.MotorBandAttenuation is { } a ? $"{a:F2}" : "n/a";
+            Console.WriteLine($"    {axis.AxisName,-18} {band("control"),8} {band("frame"),7} {band("motor"),7} "
+                              + $"{band("high"),7} {axis.DTermRms,7:F1} {atten,7}");
+            if (axis.Peaks.Count > 0)
+            {
+                Console.WriteLine($"      peaks: {string.Join(", ", axis.Peaks.Select(p => $"{p.FrequencyHz:F0} Hz"))}");
+            }
+        }
+
+        if (result.Motors is { } motors)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"  motors: saturation {motors.SaturationPercent:F1}%  avg {motors.AverageOutput:F0}  "
+                              + $"rms {motors.OutputRms:F0}  imbalance {motors.ImbalancePercent:F1}%"
+                              + $"{(motors.IsAuthorityLimited ? "  [AUTHORITY LIMITED]" : "")}"
+                              + $"{(motors.HasMechanicalImbalance ? "  [IMBALANCED]" : "")}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("  tracking (deg/s)       error   relative  propwash");
+        foreach (AxisTracking axis in result.Tracking)
+        {
+            Console.WriteLine($"    {axis.AxisName,-18} {axis.ErrorRms,7:F1} {axis.ErrorRmsRelative,9:F3} "
+                              + $"{axis.PropWashErrorRms,9:F1}{(axis.ShowsPropWash ? "  [PROP WASH]" : "")}");
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("--curve"))
+        {
+            foreach (AxisStepResponse axis in result.StepResponses)
+            {
+                if (axis.Combined is not { } c)
+                {
+                    continue;
+                }
+
+                Console.WriteLine();
+                Console.WriteLine($"  {axis.AxisName} response curve:");
+                for (int i = 0; i < c.Response.Length; i += Math.Max(1, c.Response.Length / 40))
+                {
+                    double v = c.Response[i];
+                    int bar = (int)Math.Round(Math.Clamp(v, -0.2, 1.6) * 40);
+                    Console.WriteLine($"    {c.TimeSeconds[i] * 1000,5:F0}ms {v,7:F3} {new string('#', Math.Max(0, bar))}");
+                }
+            }
+        }
+
+        TuneState tune = result.Tune;
+        Console.WriteLine();
+        Console.WriteLine($"  tune: sliders {(tune.UseSliders ? "active" : "off")}  "
+                          + $"master {tune.Sliders.MasterMultiplier}  pi {tune.Sliders.PiGain}  "
+                          + $"d {tune.Sliders.DGain}  ff {tune.Sliders.FeedforwardGain}  "
+                          + $"gyroFilt {tune.Sliders.GyroFilterMultiplier}  dtermFilt {tune.Sliders.DtermFilterMultiplier}");
+        if (tune.ChangedDuringFlight)
+        {
+            Console.WriteLine($"  mid-flight changes: {tune.Changes.Count}");
+        }
+    }
+
+    return 0;
+}
+
+static int Recommend(string path, int sessionIndex)
+{
+    BlackboxFile file = BlackboxFile.Open(path);
+    BlackboxSession session = sessionIndex > 0
+        ? file.Sessions[sessionIndex - 1]
+        : file.Sessions.MaxBy(s => s.FrameDataLength)!;
+
+    FlightLog log = session.Decode();
+    AnalysisResult analysis = FlightAnalyzer.Analyze(log, Path.GetFileName(path), session.Index);
+    Recommendation recommendation = CandidateGenerator.Generate(analysis);
+
+    Console.WriteLine($"=== {analysis.Label} ===");
+    Console.WriteLine($"  limiting factor: {recommendation.Diagnosis.Factor}");
+    Console.WriteLine($"  {recommendation.Diagnosis.Summary}");
+    foreach (string line in recommendation.Diagnosis.Evidence)
+    {
+        Console.WriteLine($"    - {line}");
+    }
+
+    foreach (string warning in recommendation.Warnings)
+    {
+        Console.WriteLine($"  ! {warning}");
+    }
+
+    Console.WriteLine();
+    foreach (Candidate candidate in recommendation.Candidates)
+    {
+        Console.WriteLine($"  profile {candidate.ProfileIndex}: {candidate.Name}"
+                          + $"{(candidate.IsControl ? "  [control]" : "")}");
+        Console.WriteLine($"    {CandidateGenerator.DescribeChanges(candidate)}");
+    }
+
+    Console.WriteLine();
+    Console.WriteLine(CliScript.Build(recommendation, analysis.Label, analysis.CraftName));
+    return 0;
+}
+
+static int CompareSessions(string path)
+{
+    BlackboxFile file = BlackboxFile.Open(path);
+    var analyses = new List<AnalysisResult>();
+
+    foreach (BlackboxSession session in file.Sessions)
+    {
+        FlightLog log = session.Decode();
+        analyses.Add(FlightAnalyzer.Analyze(log, Path.GetFileName(path), session.Index));
+    }
+
+    ComparisonReport report = SessionComparer.Compare(analyses, new ExperimentStore());
+
+    Console.WriteLine($"=== {Path.GetFileName(path)}: {report.Sessions.Count} sessions ===");
+    Console.WriteLine();
+    Console.Write($"  {"metric",-20}");
+    foreach (ComparedSession s in report.Sessions)
+    {
+        Console.Write($"{s.Label,14}");
+    }
+
+    Console.WriteLine();
+
+    foreach (ComparisonRow row in report.Rows)
+    {
+        Console.Write($"  {row.Metric,-20}");
+        for (int i = 0; i < report.Sessions.Count; i++)
+        {
+            string text = row.Values[i] is { } v ? v.ToString("F2", CultureInfo.CurrentCulture) : "—";
+            Console.Write($"{(row.BestIndex == i ? "*" : "") + text,14}");
+        }
+
+        Console.WriteLine();
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"  verdict: {report.Verdict}");
+    foreach (string caveat in report.Caveats)
+    {
+        Console.WriteLine($"  ! {caveat}");
     }
 
     return 0;

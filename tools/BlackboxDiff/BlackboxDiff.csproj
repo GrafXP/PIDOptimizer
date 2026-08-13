@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BetaflightBlackbox\BetaflightBlackbox.csproj" />
+    <ProjectReference Include="..\..\src\PIDOptimizer.Analysis\PIDOptimizer.Analysis.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

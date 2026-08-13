@@ -57,7 +57,8 @@ public static class MetadataBuilder
             new MetadataRow("Pitch", FormatPid(h.PitchPid)),
             new MetadataRow("Yaw", FormatPid(h.YawPid)),
             new MetadataRow("Feedforward", FormatTriple(h, "feedforward_weight", "ff_weight")),
-            new MetadataRow("D max", FormatTriple(h, "d_max")),
+            // Logged as d_max_gain/d_max_advance, not d_max; the per-axis values are derived.
+            new MetadataRow("D max", FormatDMax(h)),
             new MetadataRow("TPA rate", FormatValue(h, "tpa_rate")),
             new MetadataRow("TPA breakpoint", FormatValue(h, "tpa_breakpoint")),
         ]));
@@ -112,6 +113,24 @@ public static class MetadataBuilder
         }
 
         return "—";
+    }
+
+    /// <summary>D max is logged as a gain and an advance, not as per-axis values.</summary>
+    private static string FormatDMax(BlackboxHeaders h)
+    {
+        if (!h.Contains("d_max_gain"))
+        {
+            return "—";
+        }
+
+        long gain = h.GetInt64("d_max_gain");
+        if (gain == 0)
+        {
+            return "off";
+        }
+
+        long advance = h.GetInt64("d_max_advance");
+        return $"gain {gain}, advance {advance}";
     }
 
     private static string FormatValue(BlackboxHeaders h, string key) =>

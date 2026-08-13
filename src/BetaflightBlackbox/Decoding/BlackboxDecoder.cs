@@ -328,7 +328,10 @@ internal sealed class BlackboxDecoder
             case LogEventType.InflightAdjustment:
             {
                 byte function = _stream.ReadByte();
-                data["function"] = (long)function;
+                // The high bit flags a float payload; the adjustment id is the low 7 bits, so
+                // it has to be masked off or every float-valued adjustment reads as id + 128.
+                data["function"] = (long)(function & 0x7F);
+                data["isFloat"] = (function & 0x80) != 0;
                 if ((function & 0x80) != 0)
                 {
                     int bits = 0;

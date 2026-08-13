@@ -4,23 +4,30 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Windows;
 using BetaflightBlackbox;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using PIDOptimizer.Analysis.Comparison;
+using PIDOptimizer.Analysis.Metrics;
+using PIDOptimizer.Analysis.Tuning;
 using PIDOptimizer.App.Plotting;
 
 namespace PIDOptimizer.App.ViewModels;
 
 /// <summary>
-/// Drives the main window: opening files, choosing a session and field group, and decoding.
+/// Drives the main window: opening files, choosing a session and view, analysing the flight,
+/// and turning that analysis into candidate tunes.
 /// </summary>
 /// <remarks>
-/// Decoding runs off the UI thread. It is fast enough that this is rarely visible, but a
-/// pathologically large log should never freeze the window.
+/// Decoding and analysis both run off the UI thread. Decoding is fast enough that this is
+/// rarely visible, but comparing every session in a file is genuinely slow and must not freeze
+/// the window.
 /// </remarks>
 public sealed partial class MainViewModel : ObservableObject
 {
+    private readonly ExperimentStore _experiments = new();
     private CancellationTokenSource? _decodeCancellation;
 
     [ObservableProperty]
@@ -50,17 +57,41 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string? _warning;
 
+    [ObservableProperty]
+    private AnalysisResult? _analysis;
+
+    [ObservableProperty]
+    private Recommendation? _recommendation;
+
+    [ObservableProperty]
+    private string _cliText = "";
+
+    [ObservableProperty]
+    private ComparisonReport? _comparison;
+
+    [ObservableProperty]
+    private string? _proposalSavedMessage;
+
     /// <summary>Sessions found in the currently open file.</summary>
     public ObservableCollection<SessionViewModel> Sessions { get; } = [];
 
     /// <summary>Metadata shown in the side panel for the current session.</summary>
     public ObservableCollection<MetadataSection> Metadata { get; } = [];
 
-    /// <summary>The selectable field groups.</summary>
+    /// <summary>Candidate profiles proposed for the current session.</summary>
+    public ObservableCollection<CandidateViewModel> Candidates { get; } = [];
+
+    /// <summary>Rows of the session comparison table.</summary>
+    public ObservableCollection<ComparisonRowViewModel> ComparisonRows { get; } = [];
+
+    /// <summary>The selectable field groups for the log view.</summary>
     public IReadOnlyList<FieldGroup> Groups => FieldGroups.All;
 
-    /// <summary>Raised when the plots need to be rebuilt.</summary>
+    /// <summary>Raised when the log plots need to be rebuilt.</summary>
     public event EventHandler? PlotsChanged;
+
+    /// <summary>Raised when the analysis plots need to be rebuilt.</summary>
+    public event EventHandler? AnalysisChanged;
 
     /// <summary>Opens a log chosen from a file dialog.</summary>
     [RelayCommand]
@@ -83,6 +114,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IsBusy = true;
         Warning = null;
+        Comparison = null;
+        ComparisonRows.Clear();
         Status = $"Reading {Path.GetFileName(path)}…";
 
         try
@@ -107,10 +140,14 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Sessions.Clear();
             Metadata.Clear();
+            Candidates.Clear();
             CurrentLog = null;
+            Analysis = null;
+            Recommendation = null;
             Status = "Could not open the log.";
             Warning = e.Message;
             PlotsChanged?.Invoke(this, EventArgs.Empty);
+            AnalysisChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
@@ -128,6 +165,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedGroupChanged(FieldGroup value) => PlotsChanged?.Invoke(this, EventArgs.Empty);
 
+    partial void OnCurrentLogChanged(FlightLog? value) => ExportCsvCommand.NotifyCanExecuteChanged();
+
     private async Task DecodeAsync(SessionViewModel session)
     {
         await (_decodeCancellation?.CancelAsync() ?? Task.CompletedTask);
@@ -137,6 +176,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsBusy = true;
         Progress = 0;
         Warning = null;
+        ProposalSavedMessage = null;
         Status = $"Decoding session {session.Index}…";
 
         try
@@ -145,7 +185,6 @@ public sealed partial class MainViewModel : ObservableObject
             FlightLog log = await Task.Run(() => session.Session.Decode(progress, token), token);
 
             token.ThrowIfCancellationRequested();
-
             CurrentLog = log;
 
             Metadata.Clear();
@@ -157,12 +196,22 @@ public sealed partial class MainViewModel : ObservableObject
             Status = $"{log.FrameCount:N0} frames · {log.DurationSeconds:F1} s · {log.SampleRateHz:F0} Hz";
             if (log.Diagnostics.Truncated)
             {
-                Warning = $"This recording ends part-way through a frame, so its last moments are "
+                Warning = "This recording ends part-way through a frame, so its last moments are "
                           + $"missing. Everything before that point decoded normally "
                           + $"({log.FrameCount:N0} frames, {log.DurationSeconds:F1} s).";
             }
 
             PlotsChanged?.Invoke(this, EventArgs.Empty);
+
+            Status = "Analysing flight…";
+            AnalysisResult analysis = await Task.Run(
+                () => FlightAnalyzer.Analyze(log, FileName, session.Index), token);
+
+            token.ThrowIfCancellationRequested();
+            ApplyAnalysis(analysis);
+
+            Status = $"{log.FrameCount:N0} frames · {log.DurationSeconds:F1} s · "
+                     + $"{analysis.Confidence.Level} confidence";
         }
         catch (OperationCanceledException)
         {
@@ -171,10 +220,140 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception e) when (e is InvalidLogException or UnsupportedEncodingException or UnsupportedPredictorException)
         {
             CurrentLog = null;
+            Analysis = null;
+            Recommendation = null;
             Metadata.Clear();
+            Candidates.Clear();
             Status = "Could not decode this session.";
             Warning = e.Message;
             PlotsChanged?.Invoke(this, EventArgs.Empty);
+            AnalysisChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+            Progress = 0;
+        }
+    }
+
+    private void ApplyAnalysis(AnalysisResult analysis)
+    {
+        Analysis = analysis;
+
+        Recommendation recommendation = CandidateGenerator.Generate(analysis);
+        Recommendation = recommendation;
+
+        Candidates.Clear();
+        foreach (Candidate candidate in recommendation.Candidates)
+        {
+            Candidates.Add(new CandidateViewModel(candidate));
+        }
+
+        CliText = recommendation.HasCandidates
+            ? CliScript.Build(recommendation, analysis.Label, analysis.CraftName)
+            : "";
+
+        SaveProposalCommand.NotifyCanExecuteChanged();
+        CopyCliCommand.NotifyCanExecuteChanged();
+        AnalysisChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool HasCandidates() => Recommendation?.HasCandidates == true;
+
+    /// <summary>Copies the generated CLI to the clipboard.</summary>
+    [RelayCommand(CanExecute = nameof(HasCandidates))]
+    private void CopyCli()
+    {
+        if (string.IsNullOrEmpty(CliText))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(CliText);
+            ProposalSavedMessage = "CLI copied. Paste it into the Betaflight CLI tab.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // The clipboard is occasionally locked by another process; the text is still on
+            // screen to copy by hand, so this is not worth interrupting the user for.
+            ProposalSavedMessage = "Could not reach the clipboard — select the text and copy it manually.";
+        }
+    }
+
+    /// <summary>
+    /// Records the proposal so that a later flight can be matched back to it automatically.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasCandidates))]
+    private void SaveProposal()
+    {
+        if (Recommendation is not { } recommendation || Analysis is not { } analysis)
+        {
+            return;
+        }
+
+        try
+        {
+            Experiment saved = _experiments.Save(recommendation, analysis.CraftName, analysis.Label);
+            ProposalSavedMessage =
+                $"Saved as {saved.Id}. After flying these profiles, open the new log and press "
+                + "\"Compare all sessions\" — each arm will be matched to its candidate automatically.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ProposalSavedMessage = $"Could not save the proposal: {e.Message}";
+        }
+    }
+
+    /// <summary>Analyses every session in the file and ranks them against each other.</summary>
+    [RelayCommand]
+    private async Task CompareAllSessionsAsync()
+    {
+        if (Sessions.Count == 0)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        Progress = 0;
+        Status = "Analysing every session…";
+
+        try
+        {
+            List<BlackboxSession> sessions = [.. Sessions.Select(s => s.Session)];
+            string fileName = FileName;
+
+            var progress = new Progress<double>(fraction => Progress = fraction);
+
+            ComparisonReport report = await Task.Run(() =>
+            {
+                var analyses = new List<AnalysisResult>();
+                for (int i = 0; i < sessions.Count; i++)
+                {
+                    FlightLog log = sessions[i].Decode();
+                    analyses.Add(FlightAnalyzer.Analyze(log, fileName, sessions[i].Index));
+                    ((IProgress<double>)progress).Report((i + 1) / (double)sessions.Count);
+                }
+
+                return SessionComparer.Compare(analyses, _experiments);
+            });
+
+            Comparison = report;
+            ComparisonRows.Clear();
+            foreach (ComparisonRow row in report.Rows)
+            {
+                ComparisonRows.Add(new ComparisonRowViewModel(row, report.Sessions.Count));
+            }
+
+            Status = report.IsMeaningful
+                ? $"Compared {report.Sessions.Count} sessions."
+                : "Only one session in this file, so there is nothing to compare.";
+        }
+        catch (Exception e) when (e is InvalidLogException or IOException)
+        {
+            Status = "Could not compare the sessions.";
+            Warning = e.Message;
         }
         finally
         {
@@ -225,8 +404,6 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private bool HasLog() => CurrentLog is not null;
-
-    partial void OnCurrentLogChanged(FlightLog? value) => ExportCsvCommand.NotifyCanExecuteChanged();
 
     private static void WriteCsv(FlightLog log, string path)
     {

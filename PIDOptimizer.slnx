@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/BetaflightBlackbox/BetaflightBlackbox.csproj" />
+    <Project Path="src/PIDOptimizer.Analysis/PIDOptimizer.Analysis.csproj" />
     <Project Path="src/PIDOptimizer.App/PIDOptimizer.App.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BetaflightBlackbox.Tests/BetaflightBlackbox.Tests.csproj" />
+    <Project Path="tests/PIDOptimizer.Analysis.Tests/PIDOptimizer.Analysis.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/BlackboxDiff/BlackboxDiff.csproj" />

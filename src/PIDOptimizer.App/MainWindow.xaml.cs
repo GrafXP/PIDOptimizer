@@ -18,16 +18,19 @@ namespace PIDOptimizer.App;
 public partial class MainWindow : Window
 {
     private readonly PlotStack _plotStack;
+    private readonly AnalysisPlots _analysisPlots;
 
-    /// <summary>Creates the window and wires the plot stack to the view model.</summary>
+    /// <summary>Creates the window and wires the plots to the view model.</summary>
     public MainWindow()
     {
         InitializeComponent();
 
         _plotStack = new PlotStack(PlotContainer);
         _plotStack.ReadoutChanged += (_, text) => ReadoutText.Text = text;
+        _analysisPlots = new AnalysisPlots(AnalysisContainer);
 
         ViewModel.PlotsChanged += (_, _) => RebuildPlots();
+        ViewModel.AnalysisChanged += (_, _) => RebuildAnalysisPlots();
 
         Drop += OnDrop;
         DragOver += OnDragOver;
@@ -47,6 +50,24 @@ public partial class MainWindow : Window
         {
             await ViewModel.LoadAsync(path);
         }
+
+        if (App.CompareOnStartup && ViewModel.CompareAllSessionsCommand.CanExecute(null))
+        {
+            await ViewModel.CompareAllSessionsCommand.ExecuteAsync(null);
+        }
+
+        if (App.StartupTab is { } tab)
+        {
+            foreach (System.Windows.Controls.TabItem item in MainTabs.Items)
+            {
+                if (item.Header is string header
+                    && header.Equals(tab, StringComparison.OrdinalIgnoreCase))
+                {
+                    MainTabs.SelectedItem = item;
+                    break;
+                }
+            }
+        }
     }
 
     private MainViewModel ViewModel => (MainViewModel)DataContext;
@@ -60,6 +81,18 @@ public partial class MainWindow : Window
         else
         {
             _plotStack.Clear();
+        }
+    }
+
+    private void RebuildAnalysisPlots()
+    {
+        if (ViewModel.Analysis is { } analysis)
+        {
+            _analysisPlots.Show(analysis);
+        }
+        else
+        {
+            _analysisPlots.Clear();
         }
     }
 

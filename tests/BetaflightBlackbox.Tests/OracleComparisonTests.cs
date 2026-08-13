@@ -22,22 +22,34 @@ public class OracleComparisonTests
     /// <summary>How many differing values to report before giving up, to keep failures readable.</summary>
     private const int MaxReportedDivergences = 20;
 
+    /// <summary>
+    /// Stands in when a tier has no fixtures on disk. xUnit treats a theory with no data as a
+    /// failure, so a fresh clone — where the exhaustive tier has not been generated yet —
+    /// would fail the build. Reporting it as skipped, with the command to fix it, is the
+    /// honest outcome: nothing was verified, but nothing is broken either.
+    /// </summary>
+    private const string NoFixtures = "(fixtures not generated)";
+
     public static TheoryData<string> SampleFixtures => ToTheoryData(OracleFixture.Discover("sample"));
 
     public static TheoryData<string> FullFixtures => ToTheoryData(OracleFixture.Discover("full"));
 
-    [Theory]
+    [SkippableTheory]
     [MemberData(nameof(SampleFixtures))]
     public void DecodesIdenticallyToReferenceImplementation(string fixtureName)
     {
+        SkipIfMissing(fixtureName, "sample");
+
         AssertMatchesOracle("sample", fixtureName);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Category", "Oracle")]
     [MemberData(nameof(FullFixtures))]
     public void DecodesEveryFrameIdenticallyToReferenceImplementation(string fixtureName)
     {
+        SkipIfMissing(fixtureName, "full");
+
         OracleFixture fixture = OracleFixture.Load("full", fixtureName);
 
         // Guards against a truncated regeneration quietly weakening this tier into a sample.
@@ -45,6 +57,11 @@ public class OracleComparisonTests
 
         AssertMatchesOracle("full", fixtureName);
     }
+
+    private static void SkipIfMissing(string fixtureName, string tier) =>
+        Skip.If(fixtureName == NoFixtures,
+            $"No '{tier}' oracle fixtures found under '{TestPaths.Fixtures}'. "
+            + "Generate them with tools/oracle/regen.ps1.");
 
     [Fact]
     public void SampleFixturesArePresent()
@@ -149,6 +166,11 @@ public class OracleComparisonTests
         foreach (string name in names)
         {
             data.Add(name);
+        }
+
+        if (names.Count == 0)
+        {
+            data.Add(NoFixtures);
         }
 
         return data;
